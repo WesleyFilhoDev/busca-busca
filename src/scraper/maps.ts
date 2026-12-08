@@ -1,4 +1,5 @@
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import type { Browser, BrowserContext, Page } from "playwright";
+import { launchBrowser } from "./browser";
 import { extractPlaceSnapshot, extractResultLinks, isEndOfList, looksBlocked, snapshotToPlace } from "./parse";
 import { BlockedError, humanPause, placePause, randomBetween, randomUserAgent, randomViewport, sleep, withRetry } from "./stealth";
 import type { RawPlace } from "./types";
@@ -19,14 +20,6 @@ const NAV_TIMEOUT = 45_000;
 export function buildSearchUrl({ segment, city, uf }: Pick<ScrapeParams, "segment" | "city" | "uf">): string {
   const q = `${segment} em ${city} - ${uf}`;
   return `https://www.google.com/maps/search/${encodeURIComponent(q).replace(/%20/g, "+")}?hl=pt-BR`;
-}
-
-export async function launchBrowser(): Promise<Browser> {
-  return chromium.launch({
-    headless: process.env.SCRAPER_HEADLESS !== "false",
-    executablePath: process.env.CHROMIUM_PATH || undefined,
-    args: ["--disable-blink-features=AutomationControlled", "--no-sandbox", "--lang=pt-BR"],
-  });
 }
 
 export async function newStealthContext(browser: Browser): Promise<BrowserContext> {
@@ -113,7 +106,7 @@ async function scrapePlace(context: BrowserContext, url: string): Promise<RawPla
  */
 export async function scrapeGoogleMaps(params: ScrapeParams, hooks: ScrapeHooks): Promise<{ total: number }> {
   const log = hooks.log ?? (() => {});
-  const browser = await launchBrowser();
+  const { browser } = await launchBrowser(log);
   try {
     let context = await newStealthContext(browser);
     const page = await context.newPage();

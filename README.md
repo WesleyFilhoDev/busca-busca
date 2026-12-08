@@ -30,7 +30,8 @@ Requisitos: Node 22+ e um banco PostgreSQL (NeonDB ou local).
 
 ```bash
 npm install
-npx playwright install chromium   # só na primeira vez
+npm run setup:browser              # baixa o Chromium do Playwright (só na primeira vez)
+npm run scraper:check              # confere se o robô consegue abrir o navegador
 cp .env.example .env               # preencha DATABASE_URL
 npm run db:push                    # cria as tabelas
 npm run db:seed                    # (opcional) dados fictícios de demonstração
@@ -53,7 +54,15 @@ npm run worker   # robô que processa as varreduras
 | `SCRAPER_HEADLESS` | `false` para ver o navegador trabalhando |
 | `SCRAPER_MAX_RESULTS` | Limite padrão de empresas por varredura (máx. 120) |
 | `SCRAPER_DELAY_FACTOR` | Multiplicador dos intervalos (padrão `1`). Não reduza em produção |
+| `SCRAPER_BROWSER_CHANNEL` | Fixa o navegador: `chromium`, `msedge` ou `chrome`. Vazio = tenta nessa ordem |
 | `CHROMIUM_PATH` | Caminho de um Chromium já instalado (opcional) |
+
+### Windows
+Se o worker mostrar `browserType.launch: Target page, context or browser has been closed` (o Chromium fecha ao abrir):
+1. Rode `npm run setup:browser` para (re)baixar o Chromium do Playwright.
+2. Rode `npm run scraper:check`: ele mostra qual navegador abriu e por que os outros falharam.
+3. Se o Chromium continuar falhando, use o Edge, que já vem no Windows: coloque `SCRAPER_BROWSER_CHANNEL=msedge` no `.env`. Mesmo sem essa variável, o robô já tenta o Edge e o Chrome automaticamente quando o Chromium não abre.
+4. Antivírus corporativos às vezes bloqueiam o Chromium baixado. Libere a pasta `%USERPROFILE%\AppData\Local\ms-playwright`.
 
 ### Deploy
 - **Interface/API:** Vercel ou qualquer host Node (`npm run build && npm start`).
@@ -105,6 +114,8 @@ Os pesos e limiares ficam em `src/lib/leads/scoring.ts`. Cada lead guarda os mot
 | --- | --- |
 | `npm run dev` / `build` / `start` | Interface Next.js |
 | `npm run worker` | Worker de varreduras |
+| `npm run setup:browser` | Baixa o Chromium usado pelo robô |
+| `npm run scraper:check` | Diagnóstico: abre o navegador e testa o acesso ao Google Maps |
 | `npm test` | Testes (Vitest) |
 | `npm run typecheck` | Checagem de tipos |
 | `npm run db:push` | Sincroniza o schema com o banco |
