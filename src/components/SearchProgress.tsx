@@ -12,6 +12,23 @@ export function SearchProgress({ id }: { id: number }) {
   const [error, setError] = useState<string | null>(null);
   const active = search?.status === "queued" || search?.status === "running";
   const worker = useWorkerStatus();
+  const [resuming, setResuming] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  async function resume() {
+    setResuming(true);
+    try {
+      const res = await fetch(`/api/searches/${id}/resume`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Não foi possível continuar");
+      setSearch(data);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setResuming(false);
+    }
+  }
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -34,7 +51,7 @@ export function SearchProgress({ id }: { id: number }) {
       alive = false;
       clearTimeout(timer);
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   if (error) return <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>;
   if (!search) return <p className="text-sm text-slate-500">Carregando…</p>;
@@ -83,6 +100,18 @@ export function SearchProgress({ id }: { id: number }) {
             {search.error}
             {search.status === "blocked" && " Os leads coletados até aqui foram mantidos. Aguarde alguns minutos ou troque de rede antes de tentar de novo."}
           </p>
+        )}
+        {(search.status === "failed" || search.status === "blocked") && (
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={resume}
+              disabled={resuming}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {resuming ? "Enviando…" : "Continuar varredura"}
+            </button>
+            <span className="text-xs text-slate-500">Retoma das fichas que faltaram; as já coletadas não são repetidas.</span>
+          </div>
         )}
       </Card>
 

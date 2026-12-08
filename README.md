@@ -37,12 +37,15 @@ npm run db:push                    # cria as tabelas
 npm run db:seed                    # (opcional) dados fictícios de demonstração
 ```
 
-Em dois terminais:
+Depois, um comando só liga o site e o robô juntos:
 
 ```bash
-npm run dev      # interface em http://localhost:3000
-npm run worker   # robô que processa as varreduras
+npm run app        # site em http://localhost:3000 + robô (Ctrl+C desliga os dois)
 ```
+
+Para uso diário mais leve (versão otimizada), use `npm run app:prod`, que compila e roda em modo produção. Se preferir terminais separados, `npm run dev` e `npm run worker` continuam funcionando.
+
+**Varreduras interrompidas continuam sozinhas.** Se o robô for desligado no meio (Ctrl+C, computador suspenso, queda de energia), na próxima vez que você rodar `npm run app` ele retoma de onde parou, sem repetir as fichas já coletadas. Varreduras que **falharam** ou foram **bloqueadas** pelo Google ganham o botão **"Continuar varredura"** na página delas.
 
 > **Neon:** use a connection string **direta** (sem `-pooler`) no `DATABASE_URL`, porque o pg-boss usa `LISTEN/NOTIFY` e advisory locks.
 
@@ -117,7 +120,9 @@ Os pesos e limiares ficam em `src/lib/leads/scoring.ts`. Cada lead guarda os mot
 | Script | O que faz |
 | --- | --- |
 | `npm run dev` / `build` / `start` | Interface Next.js |
-| `npm run worker` | Worker de varreduras |
+| `npm run app` | Liga site + robô juntos (desenvolvimento) |
+| `npm run app:prod` | Compila e liga site + robô em modo produção |
+| `npm run worker` | Só o robô de varreduras |
 | `npm run setup:browser` | Baixa o Chromium usado pelo robô |
 | `npm run setup:browser:linux` | Linux/WSL: baixa o Chromium e instala as bibliotecas do sistema (rode como root/sudo) |
 | `npm run scraper:check` | Diagnóstico: abre o navegador e testa o acesso ao Google Maps |

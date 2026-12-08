@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "app": "concurrently -k -n site,robo -c blue,green \"next dev\" \"tsx worker/index.ts\"",
+    "app:prod": "next build && concurrently -k -n site,robo -c blue,green \"next start\" \"tsx worker/index.ts\"",
     "build": "next build",
     "start": "next start",
     "worker": "tsx worker/index.ts",
@@ -36,6 +38,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "concurrently": "^10.1.0",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",

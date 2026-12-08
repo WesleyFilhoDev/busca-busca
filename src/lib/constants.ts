@@ -44,3 +44,6 @@ export const SEARCH_STATUS_LABEL = {
   failed: "Falhou",
   blocked: "Bloqueada (CAPTCHA)",
 } as const;
+
+/** O worker é considerado online se mandou sinal de vida nesse intervalo. */
+export const HEARTBEAT_ONLINE_MS = 30_000;

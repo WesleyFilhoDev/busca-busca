@@ -8,10 +8,14 @@ export type ScrapeParams = { segment: string; city: string; uf: string; maxResul
 
 export type ScrapeHooks = {
   onListProgress?: (found: number) => Promise<void> | void;
-  onListComplete?: (total: number) => Promise<void> | void;
+  onListComplete?: (total: number, links: string[]) => Promise<void> | void;
   onPlace: (place: RawPlace, index: number, total: number) => Promise<void>;
   onPlaceError?: (url: string, err: unknown, index: number, total: number) => Promise<void> | void;
   log?: (msg: string) => void;
+  /** Retomada: lista já coletada numa execução anterior (pula a listagem no Maps). */
+  resumeLinks?: string[];
+  /** Retomada: índices de fichas já processadas, que serão pulados. */
+  skipIndexes?: Set<number>;
 };
 
 const CONTEXT_ROTATION = 25;
@@ -110,25 +114,35 @@ export async function scrapeGoogleMaps(params: ScrapeParams, hooks: ScrapeHooks)
   const { browser } = await launchBrowser(log);
   try {
     let context = await newStealthContext(browser);
-    const page = await context.newPage();
-    const searchUrl = buildSearchUrl(params);
-    log(`Abrindo ${searchUrl}`);
-    await withRetry(() => page.goto(searchUrl, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT }));
-    await handleConsent(page);
-    await assertNotBlocked(page);
-    await humanPause();
+    let links: string[];
 
-    const links = await collectResultLinks(page, params.maxResults, hooks);
-    await page.close();
-    log(`${links.length} fichas encontradas`);
-    await hooks.onListComplete?.(links.length);
+    if (hooks.resumeLinks?.length) {
+      links = hooks.resumeLinks;
+      log(`Retomando: ${links.length} fichas já listadas, ${hooks.skipIndexes?.size ?? 0} já processadas`);
+    } else {
+      const page = await context.newPage();
+      const searchUrl = buildSearchUrl(params);
+      log(`Abrindo ${searchUrl}`);
+      await withRetry(() => page.goto(searchUrl, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT }));
+      await handleConsent(page);
+      await assertNotBlocked(page);
+      await humanPause();
 
+      links = await collectResultLinks(page, params.maxResults, hooks);
+      await page.close();
+      log(`${links.length} fichas encontradas`);
+      await hooks.onListComplete?.(links.length, links);
+    }
+
+    let opened = 0;
     for (let i = 0; i < links.length; i++) {
-      if (i > 0 && i % CONTEXT_ROTATION === 0) {
+      if (hooks.skipIndexes?.has(i)) continue;
+      if (opened > 0 && opened % CONTEXT_ROTATION === 0) {
         await context.close().catch(() => {});
         context = await newStealthContext(browser);
         log("Contexto do navegador rotacionado (novo User-Agent)");
       }
+      opened++;
       try {
         const place = await withRetry(() => scrapePlace(context, links[i]));
         await hooks.onPlace(place, i, links.length);

@@ -85,6 +85,22 @@ export const searchLeads = pgTable(
   (t) => [primaryKey({ columns: [t.searchId, t.leadId] })],
 );
 
+export const placeStatus = pgEnum("place_status", ["pending", "done", "failed"]);
+
+/** Fichas listadas em cada varredura: permite retomar de onde parou se o worker for interrompido. */
+export const searchPlaces = pgTable(
+  "search_places",
+  {
+    searchId: integer("search_id")
+      .notNull()
+      .references(() => searches.id, { onDelete: "cascade" }),
+    idx: integer("idx").notNull(),
+    url: text("url").notNull(),
+    status: placeStatus("status").notNull().default("pending"),
+  },
+  (t) => [primaryKey({ columns: [t.searchId, t.idx] })],
+);
+
 /** Sinal de vida do worker (para a interface avisar quando o robô está desligado). */
 export const workerHeartbeats = pgTable("worker_heartbeats", {
   id: text("id").primaryKey(),
