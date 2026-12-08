@@ -54,15 +54,19 @@ npm run worker   # robô que processa as varreduras
 | `SCRAPER_HEADLESS` | `false` para ver o navegador trabalhando |
 | `SCRAPER_MAX_RESULTS` | Limite padrão de empresas por varredura (máx. 120) |
 | `SCRAPER_DELAY_FACTOR` | Multiplicador dos intervalos (padrão `1`). Não reduza em produção |
-| `SCRAPER_BROWSER_CHANNEL` | Fixa o navegador: `chromium`, `msedge` ou `chrome`. Vazio = tenta nessa ordem |
+| `SCRAPER_BROWSER_CHANNEL` | Fixa o navegador: `chromium`, `msedge` ou `chrome` (os dois últimos só no Windows/macOS). Deixe vazio |
 | `CHROMIUM_PATH` | Caminho de um Chromium já instalado (opcional) |
 
-### Windows
-Se o worker mostrar `browserType.launch: Target page, context or browser has been closed` (o Chromium fecha ao abrir):
-1. Rode `npm run setup:browser` para (re)baixar o Chromium do Playwright.
-2. Rode `npm run scraper:check`: ele mostra qual navegador abriu e por que os outros falharam.
-3. Se o Chromium continuar falhando, use o Edge, que já vem no Windows: coloque `SCRAPER_BROWSER_CHANNEL=msedge` no `.env`. Mesmo sem essa variável, o robô já tenta o Edge e o Chrome automaticamente quando o Chromium não abre.
-4. Antivírus corporativos às vezes bloqueiam o Chromium baixado. Libere a pasta `%USERPROFILE%\AppData\Local\ms-playwright`.
+### Navegador do robô
+Rode `npm run scraper:check` primeiro. Ele mostra em qual sistema o worker está rodando (Windows, Linux, WSL), qual navegador abriu e, se falhar, a saída do navegador e o que fazer.
+
+- **Linux / WSL (Ubuntu no Windows):** o erro `browserType.launch: Target page, context or browser has been closed` quase sempre significa que faltam bibliotecas do sistema para o Chromium. Rode no mesmo terminal do worker:
+  ```bash
+  sudo npx playwright install --with-deps chromium
+  ```
+  No Linux, `SCRAPER_BROWSER_CHANNEL=msedge` é ignorado, porque o Edge não existe lá.
+- **Windows nativo** (PowerShell/CMD): `npm run setup:browser`. Se o Chromium continuar fechando, o robô tenta o Edge e o Chrome sozinho, ou você pode fixar com `SCRAPER_BROWSER_CHANNEL=msedge`. Antivírus corporativos às vezes bloqueiam a pasta `%USERPROFILE%\AppData\Local\ms-playwright`.
+- **Docker / servidor:** use o `Dockerfile.worker`, baseado na imagem oficial do Playwright, que já traz o navegador e as bibliotecas.
 
 ### Deploy
 - **Interface/API:** Vercel ou qualquer host Node (`npm run build && npm start`).
@@ -115,6 +119,7 @@ Os pesos e limiares ficam em `src/lib/leads/scoring.ts`. Cada lead guarda os mot
 | `npm run dev` / `build` / `start` | Interface Next.js |
 | `npm run worker` | Worker de varreduras |
 | `npm run setup:browser` | Baixa o Chromium usado pelo robô |
+| `npm run setup:browser:linux` | Linux/WSL: baixa o Chromium e instala as bibliotecas do sistema (rode como root/sudo) |
 | `npm run scraper:check` | Diagnóstico: abre o navegador e testa o acesso ao Google Maps |
 | `npm test` | Testes (Vitest) |
 | `npm run typecheck` | Checagem de tipos |

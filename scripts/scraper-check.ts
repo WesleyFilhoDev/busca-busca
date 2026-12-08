@@ -4,7 +4,7 @@
  */
 import "dotenv/config";
 import { createRequire } from "node:module";
-import { BrowserLaunchError, buildLaunchAttempts, launchBrowser } from "@/scraper/browser";
+import { BrowserLaunchError, browserSetupHint, buildLaunchAttempts, launchBrowser, platformLabel } from "@/scraper/browser";
 import { newStealthContext } from "@/scraper/maps";
 import { looksBlocked } from "@/scraper/parse";
 
@@ -12,8 +12,9 @@ const require = createRequire(import.meta.url);
 
 async function main() {
   const pw = (require("playwright/package.json") as { version: string }).version;
-  console.log(`Plataforma: ${process.platform} ${process.arch} · Node ${process.version} · Playwright ${pw}`);
-  console.log(`Tentativas: ${buildLaunchAttempts(process.platform, process.env).map((a) => a.label).join(" → ")}\n`);
+  const plan = buildLaunchAttempts(process.platform, process.env);
+  console.log(`Plataforma: ${platformLabel()} ${process.arch} · Node ${process.version} · Playwright ${pw}`);
+  console.log(`Tentativas: ${plan.attempts.map((a) => a.label).join(" → ")}\n`);
 
   let browser;
   try {
@@ -23,13 +24,14 @@ async function main() {
   } catch (err) {
     if (err instanceof BrowserLaunchError) {
       console.error("\n✖ Nenhum navegador abriu:");
-      for (const f of err.failures) console.error(`  - ${f.label}: ${f.error}`);
-      console.error(
-        "\nO que fazer:\n" +
-          "  1. npm run setup:browser   (baixa o Chromium do Playwright)\n" +
-          "  2. No Windows, use o Edge: SCRAPER_BROWSER_CHANNEL=msedge no .env\n" +
-          "  3. Se o antivírus bloquear, libere a pasta %USERPROFILE%\\AppData\\Local\\ms-playwright",
-      );
+      for (const f of err.failures) {
+        console.error(`  - ${f.label}: ${f.error}`);
+        if (f.browserLog.length) {
+          console.error("    Saída do navegador:");
+          for (const line of f.browserLog) console.error(`      ${line}`);
+        }
+      }
+      console.error(`\nO que fazer: ${browserSetupHint(process.platform, err.failures)}`);
       process.exit(1);
     }
     throw err;

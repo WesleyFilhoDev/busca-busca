@@ -9,14 +9,16 @@ import { getBoss, SCAN_QUEUE, type ScanJob } from "@/lib/queue";
 import { analyzeWebsite } from "@/scraper/enrich";
 import { scrapeGoogleMaps } from "@/scraper/maps";
 import { BlockedError } from "@/scraper/stealth";
-import { BROWSER_SETUP_HINT, BrowserLaunchError } from "@/scraper/browser";
+import { BrowserLaunchError, browserSetupHint } from "@/scraper/browser";
 
 const LIST_PHASE = 20; // % da barra reservada para a listagem
 
 /** Primeira linha da mensagem, sem códigos ANSI nem "Call log" do Playwright. */
 function cleanError(err: unknown): string {
   if (err instanceof BrowserLaunchError) {
-    return `Não foi possível abrir o navegador do robô. ${BROWSER_SETUP_HINT}`;
+    const first = err.failures[0];
+    const reason = first?.browserLog.at(-1) ?? first?.error ?? "motivo desconhecido";
+    return `Não foi possível abrir o navegador do robô (${reason.slice(0, 160)}). ${browserSetupHint(process.platform, err.failures)}`;
   }
   const raw = err instanceof Error ? err.message : String(err);
   const line = raw.replace(/\u001b\[[0-9;]*m/g, "").split("\n")[0].trim();
@@ -24,7 +26,7 @@ function cleanError(err: unknown): string {
     return `Sem acesso ao Google Maps a partir do worker (${line.match(/net::\w+/)?.[0] ?? "erro de rede"}).`;
   }
   if (/browserType\.launch|Executable doesn't exist|Target page, context or browser has been closed/i.test(line)) {
-    return `O navegador do robô fechou inesperadamente (${line.slice(0, 160)}). Rode \`npm run scraper:check\` no terminal do worker.`;
+    return `O navegador do robô fechou inesperadamente (${line.slice(0, 160)}). ${browserSetupHint(process.platform, [{ error: line, browserLog: [] }])}`;
   }
   return line.slice(0, 500);
 }

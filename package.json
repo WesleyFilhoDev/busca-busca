@@ -16,7 +16,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed.ts",
     "setup:browser": "playwright install chromium",
-    "scraper:check": "tsx scripts/scraper-check.ts"
+    "scraper:check": "tsx scripts/scraper-check.ts",
+    "setup:browser:linux": "playwright install --with-deps chromium"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
