@@ -1,0 +1,10 @@
+# Worker do robô (Playwright + Chromium). A versão da imagem deve casar com a do pacote "playwright".
+FROM mcr.microsoft.com/playwright:v1.63.0-noble
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json ./
+COPY src ./src
+COPY worker ./worker
+ENV NODE_ENV=production SCRAPER_HEADLESS=true
+CMD ["npx", "tsx", "worker/index.ts"]
