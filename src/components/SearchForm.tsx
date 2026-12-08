@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Card, formatDate } from "@/components/ui";
+import { WorkerBadge } from "@/components/WorkerStatus";
 import { SEGMENT_SUGGESTIONS, UFS } from "@/lib/constants";
 import type { SearchDTO } from "@/lib/client-types";
 
@@ -11,7 +12,9 @@ const cityCache = new Map<string, string[]>();
 
 async function fetchCities(uf: string): Promise<string[]> {
   if (cityCache.has(uf)) return cityCache.get(uf)!;
-  const res = await fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios?orderBy=nome`);
+  const res = await fetch(
+    `https://servicodados.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios?orderBy=nome`,
+  );
   if (!res.ok) throw new Error("IBGE indisponível");
   const data = (await res.json()) as { nome: string }[];
   const names = data.map((c) => c.nome);
@@ -63,7 +66,9 @@ export function SearchForm() {
     }
   }
 
-  const cityValid = !cities.length || cities.some((c) => c.toLowerCase() === city.trim().toLowerCase());
+  const cityValid =
+    !cities.length ||
+    cities.some((c) => c.toLowerCase() === city.trim().toLowerCase());
 
   return (
     <Card className="p-5 sm:p-6">
@@ -76,7 +81,9 @@ export function SearchForm() {
         }}
       >
         <label className="sm:col-span-5">
-          <span className="mb-1 block text-sm font-medium text-slate-700">Segmento / nicho</span>
+          <span className="mb-1 block text-sm font-medium text-slate-700">
+            Segmento / nicho
+          </span>
           <input
             required
             minLength={3}
@@ -94,7 +101,9 @@ export function SearchForm() {
         </label>
 
         <label className="sm:col-span-2">
-          <span className="mb-1 block text-sm font-medium text-slate-700">Estado (UF)</span>
+          <span className="mb-1 block text-sm font-medium text-slate-700">
+            Estado (UF)
+          </span>
           <select
             value={uf}
             onChange={(e) => {
@@ -112,15 +121,21 @@ export function SearchForm() {
         </label>
 
         <label className="sm:col-span-3">
-          <span className="mb-1 block text-sm font-medium text-slate-700">Cidade</span>
+          <span className="mb-1 block text-sm font-medium text-slate-700">
+            Cidade
+          </span>
           <input
             required
             list="cities"
             value={city}
             onChange={(e) => setCity(e.target.value)}
-            placeholder={cities.length ? `${cities.length} municípios` : "Digite a cidade"}
+            placeholder={
+              cities.length ? `${cities.length} municípios` : "Digite a cidade"
+            }
             className={`w-full rounded-lg border px-3 py-2 text-sm outline-none focus:ring-2 ${
-              city && !cityValid ? "border-amber-400 focus:ring-amber-100" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-100"
+              city && !cityValid
+                ? "border-amber-400 focus:ring-amber-100"
+                : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-100"
             }`}
           />
           <datalist id="cities">
@@ -128,11 +143,17 @@ export function SearchForm() {
               <option key={c} value={c} />
             ))}
           </datalist>
-          {city && !cityValid && <span className="mt-1 block text-xs text-amber-600">Cidade não encontrada no IBGE para {uf}.</span>}
+          {city && !cityValid && (
+            <span className="mt-1 block text-xs text-amber-600">
+              Cidade não encontrada no IBGE para {uf}.
+            </span>
+          )}
         </label>
 
         <label className="sm:col-span-2">
-          <span className="mb-1 block text-sm font-medium text-slate-700">Máx. resultados</span>
+          <span className="mb-1 block text-sm font-medium text-slate-700">
+            Máx. resultados
+          </span>
           <input
             type="number"
             min={5}
@@ -146,33 +167,45 @@ export function SearchForm() {
 
         <div className="flex flex-col gap-3 sm:col-span-12 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-slate-500">
-            O robô roda em segundo plano, num ritmo humano (alguns segundos por empresa). Você pode sair da página.
+            O robô roda em segundo plano, num ritmo humano (alguns segundos por
+            empresa). Você pode sair da página.
           </p>
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
-          >
-            {loading ? "Enviando…" : "Iniciar Varredura"}
-          </button>
+          <div className="flex items-center justify-end gap-3">
+            <WorkerBadge />
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {loading ? "Enviando…" : "Iniciar Varredura"}
+            </button>
+          </div>
         </div>
       </form>
 
-      {error && <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && (
+        <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+          {error}
+        </p>
+      )}
 
       {duplicate && (
         <div className="mt-4 flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
           <p>
             {duplicate.status === "done" ? (
               <>
-                Esse nicho e essa região já foram varridos em <strong>{formatDate(duplicate.createdAt)}</strong>.
+                Esse nicho e essa região já foram varridos em{" "}
+                <strong>{formatDate(duplicate.createdAt)}</strong>.
               </>
             ) : (
               <>Já existe uma varredura igual em andamento.</>
             )}
           </p>
           <div className="flex gap-2">
-            <Link href={`/varreduras/${duplicate.id}`} className="rounded-md bg-white px-3 py-1.5 font-medium text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100">
+            <Link
+              href={`/varreduras/${duplicate.id}`}
+              className="rounded-md bg-white px-3 py-1.5 font-medium text-amber-900 ring-1 ring-amber-300 hover:bg-amber-100"
+            >
               Ver resultados
             </Link>
             {duplicate.status === "done" && (

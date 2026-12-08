@@ -1,7 +1,8 @@
 import "dotenv/config";
 import { eq, sql } from "drizzle-orm";
 import { getDb, getPool } from "@/lib/db/client";
-import { searches } from "@/lib/db/schema";
+import { searches, workerHeartbeats } from "@/lib/db/schema";
+import { hostname } from "node:os";
 import { buildLead } from "@/lib/leads/build";
 import { upsertLeadForSearch } from "@/lib/leads/repository";
 import { classifyWebsite } from "@/lib/leads/url-classifier";
@@ -11,7 +12,17 @@ import { scrapeGoogleMaps } from "@/scraper/maps";
 import { BlockedError } from "@/scraper/stealth";
 import { BrowserLaunchError, browserSetupHint } from "@/scraper/browser";
 
-const LIST_PHASE = 20; // % da barra reservada para a listagem
+const LIST_PHASE = 20;
+const WORKER_ID = `${hostname()}:${process.pid}`;
+let currentSearchId: number | null = null;
+
+async function heartbeat() {
+  await getDb()
+    .insert(workerHeartbeats)
+    .values({ id: WORKER_ID, lastSeen: new Date(), currentSearchId })
+    .onConflictDoUpdate({ target: workerHeartbeats.id, set: { lastSeen: new Date(), currentSearchId } })
+    .catch((err) => console.error("[worker] falha no heartbeat:", (err as Error).message));
+} // % da barra reservada para a listagem
 
 /** Primeira linha da mensagem, sem códigos ANSI nem "Call log" do Playwright. */
 function cleanError(err: unknown): string {
@@ -41,6 +52,8 @@ export async function runScan(searchId: number) {
   if (!search) throw new Error(`Varredura ${searchId} não encontrada`);
 
   const log = (msg: string) => console.log(`[scan ${searchId}] ${msg}`);
+  currentSearchId = searchId;
+  await heartbeat();
   await updateSearch(searchId, { status: "running", startedAt: new Date(), progress: 1, error: null });
 
   try {
@@ -89,11 +102,16 @@ export async function runScan(searchId: number) {
       finishedAt: new Date(),
     });
     log(`${blocked ? "bloqueada" : "falhou"}: ${(err as Error).message}`);
+  } finally {
+    currentSearchId = null;
+    await heartbeat();
   }
 }
 
 async function main() {
   const boss = await getBoss();
+  await heartbeat();
+  const beat = setInterval(heartbeat, 10_000);
   console.log(`[worker] aguardando jobs na fila "${SCAN_QUEUE}"`);
   // Uma varredura por vez: um único navegador e ritmo previsível (RNF02).
   await boss.work<ScanJob>(SCAN_QUEUE, { batchSize: 1, pollingIntervalSeconds: 2 }, async ([job]) => {
@@ -102,6 +120,8 @@ async function main() {
 
   const shutdown = async () => {
     console.log("[worker] encerrando…");
+    clearInterval(beat);
+    await getDb().delete(workerHeartbeats).where(eq(workerHeartbeats.id, WORKER_ID)).catch(() => {});
     await boss.stop({ graceful: true, timeout: 30_000 }).catch(() => {});
     await getPool().end().catch(() => {});
     process.exit(0);

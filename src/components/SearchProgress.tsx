@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import { LeadsTable } from "@/components/LeadsTable";
 import { Card, ProgressBar, SearchStatusBadge, formatDate } from "@/components/ui";
 import type { SearchDTO } from "@/lib/client-types";
+import { WorkerOfflineNotice, useWorkerStatus } from "@/components/WorkerStatus";
 
 export function SearchProgress({ id }: { id: number }) {
   const [search, setSearch] = useState<SearchDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
   const active = search?.status === "queued" || search?.status === "running";
+  const worker = useWorkerStatus();
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -75,6 +77,7 @@ export function SearchProgress({ id }: { id: number }) {
           {search.failedCount > 0 && <span>Falharam: {search.failedCount}</span>}
           <span>Limite: {search.maxResults}</span>
         </div>
+        {search.status === "queued" && worker?.online === false && <WorkerOfflineNotice />}
         {search.error && (
           <p className={`rounded-lg px-3 py-2 text-sm ${search.status === "blocked" ? "bg-orange-50 text-orange-800" : "bg-rose-50 text-rose-700"}`}>
             {search.error}

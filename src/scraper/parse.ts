@@ -97,41 +97,47 @@ export function snapshotToPlace(s: PlaceSnapshot): RawPlace | null {
   };
 }
 
-/**
- * Executada DENTRO do navegador (page.evaluate). Mantém múltiplos seletores
- * para resistir a pequenas mudanças de layout do Google Maps.
+/*
+ * ATENÇÃO – funções "executadas no navegador" (passadas a page.evaluate):
+ * o worker roda via tsx/esbuild com keepNames, que embrulha funções NOMEADAS internas
+ * em um helper `__name(...)` inexistente no navegador. Por isso essas funções não declaram
+ * funções auxiliares nomeadas (nada de `const q = (sel) => ...`). O contexto do navegador
+ * também injeta um shim de `__name` (ver newStealthContext), como segunda proteção.
  */
-export function extractPlaceSnapshot(): PlaceSnapshot {
-  const q = (sel: string) => document.querySelector(sel);
-  const text = (sel: string) => q(sel)?.textContent?.trim() || null;
-  const attr = (sel: string, a: string) => q(sel)?.getAttribute(a) || null;
 
+/** Executada DENTRO do navegador. Múltiplos seletores para resistir a mudanças de layout. */
+export function extractPlaceSnapshot(): PlaceSnapshot {
   const main = document.querySelector('div[role="main"]') ?? document;
   const name = main.querySelector("h1")?.textContent?.trim() || null;
 
-  const ratingBlock = q("div.F7nice");
+  const ratingBlock = document.querySelector("div.F7nice");
   const ratingText =
     ratingBlock?.querySelector('span[aria-hidden="true"]')?.textContent?.trim() ||
-    attr('span[role="img"][aria-label*="estrela"]', "aria-label") ||
-    attr('span[role="img"][aria-label*="star"]', "aria-label");
+    document.querySelector('span[role="img"][aria-label*="estrela"]')?.getAttribute("aria-label") ||
+    document.querySelector('span[role="img"][aria-label*="star"]')?.getAttribute("aria-label") ||
+    null;
   const reviewsEl =
     ratingBlock?.querySelector('span[aria-label*="avalia"], span[aria-label*="review"]') ??
-    q('button[aria-label*="avaliações"], button[aria-label*="reviews"]');
+    document.querySelector('button[aria-label*="avaliações"], button[aria-label*="reviews"]');
 
-  const phoneBtn = q('[data-item-id^="phone:tel:"]');
-  const addressBtn = q('[data-item-id="address"]');
+  const phoneBtn = document.querySelector('[data-item-id^="phone:tel:"]');
+  const addressBtn = document.querySelector('[data-item-id="address"]');
+  const websiteEl =
+    document.querySelector('a[data-item-id="authority"]') ??
+    document.querySelector('a[aria-label^="Site:"]') ??
+    document.querySelector('a[aria-label^="Website:"]');
 
   return {
     url: location.href,
     name,
-    category: text("button.DkEaL") || text('button[jsaction*="category"]'),
+    category:
+      document.querySelector("button.DkEaL")?.textContent?.trim() ||
+      document.querySelector('button[jsaction*="category"]')?.textContent?.trim() ||
+      null,
     addressLabel: addressBtn?.getAttribute("aria-label") || addressBtn?.textContent?.trim() || null,
     phoneItemId: phoneBtn?.getAttribute("data-item-id") || null,
     phoneLabel: phoneBtn?.getAttribute("aria-label") || phoneBtn?.textContent?.trim() || null,
-    website:
-      attr('a[data-item-id="authority"]', "href") ||
-      attr('a[aria-label^="Site:"]', "href") ||
-      attr('a[aria-label^="Website:"]', "href"),
+    website: websiteEl?.getAttribute("href") || null,
     ratingText,
     reviewsLabel: reviewsEl?.getAttribute("aria-label") || null,
     reviewsText: reviewsEl?.textContent?.trim() || null,

@@ -85,6 +85,13 @@ export const searchLeads = pgTable(
   (t) => [primaryKey({ columns: [t.searchId, t.leadId] })],
 );
 
+/** Sinal de vida do worker (para a interface avisar quando o robô está desligado). */
+export const workerHeartbeats = pgTable("worker_heartbeats", {
+  id: text("id").primaryKey(),
+  lastSeen: timestamp("last_seen", { withTimezone: true }).notNull().defaultNow(),
+  currentSearchId: integer("current_search_id"),
+});
+
 export type Search = typeof searches.$inferSelect;
 export type Lead = typeof leads.$inferSelect;
 export type NewLead = typeof leads.$inferInsert;

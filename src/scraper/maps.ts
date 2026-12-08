@@ -30,9 +30,10 @@ export async function newStealthContext(browser: Browser): Promise<BrowserContex
     timezoneId: "America/Sao_Paulo",
     extraHTTPHeaders: { "accept-language": "pt-BR,pt;q=0.9,en;q=0.6" },
   });
-  await context.addInitScript(() => {
-    Object.defineProperty(navigator, "webdriver", { get: () => undefined });
-  });
+  // Strings (não funções) para que o esbuild/tsx não injete `__name` nelas.
+  // O shim de `__name` protege qualquer função passada a page.evaluate quando o worker roda via tsx.
+  await context.addInitScript({ content: "globalThis.__name = globalThis.__name || ((fn) => fn);" });
+  await context.addInitScript({ content: 'Object.defineProperty(navigator, "webdriver", { get: () => undefined });' });
   // Economiza banda e reduz a pegada: não baixa imagens, fontes e mídia.
   await context.route("**/*", (route) => {
     const t = route.request().resourceType();
